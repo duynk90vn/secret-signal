@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Máy phát tín hiệu bí mật</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #07070d;
+      --panel: rgba(16, 18, 31, 0.72);
+      --panel-strong: rgba(9, 11, 20, 0.86);
+      --cyan: #42f8ff;
+      --cyan-soft: rgba(66, 248, 255, 0.34);
+      --violet: #a26cff;
+      --violet-soft: rgba(162, 108, 255, 0.34);
+      --text: #ecfbff;
+      --muted: #a9b6cc;
+      --terminal: #95fff6;
+    }
+
+    html,
+    body {
+      width: 100%;
+      min-height: 100%;
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    body {
+      min-height: 100svh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      color: var(--text);
+      font-family: Arial, Helvetica, sans-serif;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(72, 225, 255, 0.14), transparent 28vw),
+        radial-gradient(circle at 84% 88%, rgba(162, 108, 255, 0.14), transparent 32vw),
+        linear-gradient(145deg, #050509 0%, #101020 48%, #07070d 100%);
+    }
+
+    .shell {
+      width: min(92vw, 420px);
+      max-width: 100%;
+      padding: clamp(16px, 5vw, 24px);
+      border: 1px solid rgba(66, 248, 255, 0.46);
+      border-radius: 24px;
+      background:
+        linear-gradient(135deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.025)),
+        var(--panel);
+      box-shadow:
+        0 0 0 1px rgba(162, 108, 255, 0.24) inset,
+        0 22px 60px rgba(0, 0, 0, 0.54),
+        0 0 34px rgba(66, 248, 255, 0.14);
+      backdrop-filter: blur(16px);
+    }
+
+    .topline {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: clamp(14px, 4vw, 20px);
+      color: var(--muted);
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(0.72rem, 2.8vw, 0.82rem);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      white-space: nowrap;
+    }
+
+    .status::before {
+      width: 8px;
+      height: 8px;
+      content: "";
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+    }
+
+    .radar-wrap {
+      display: grid;
+      place-items: center;
+      margin: 0 auto clamp(16px, 5vw, 22px);
+    }
+
+    .radar {
+      position: relative;
+      width: min(70vw, 260px);
+      max-width: 100%;
+      aspect-ratio: 1 / 1;
+      border: 1px solid rgba(66, 248, 255, 0.62);
+      border-radius: 50%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle, rgba(66, 248, 255, 0.13) 0 2px, transparent 3px),
+        repeating-radial-gradient(circle, transparent 0 18%, rgba(66, 248, 255, 0.22) 18.5% 19%, transparent 19.5% 35%),
+        linear-gradient(90deg, transparent 49.7%, rgba(66, 248, 255, 0.24) 50%, transparent 50.3%),
+        linear-gradient(0deg, transparent 49.7%, rgba(66, 248, 255, 0.24) 50%, transparent 50.3%),
+        radial-gradient(circle, rgba(14, 28, 44, 0.95), rgba(4, 6, 13, 0.98) 72%);
+      box-shadow:
+        0 0 18px rgba(66, 248, 255, 0.25),
+        0 0 38px rgba(162, 108, 255, 0.14) inset;
+    }
+
+    .radar::before {
+      position: absolute;
+      inset: 50% 0 0 50%;
+      width: 50%;
+      height: 50%;
+      content: "";
+      background: conic-gradient(from -8deg, rgba(66, 248, 255, 0.62), rgba(66, 248, 255, 0.18) 26deg, transparent 50deg);
+      transform-origin: 0 0;
+      opacity: 0;
+      clip-path: polygon(0 0, 100% 0, 100% 100%);
+    }
+
+    .radar::after {
+      position: absolute;
+      inset: 12%;
+      content: "";
+      border: 1px dashed rgba(162, 108, 255, 0.28);
+      border-radius: 50%;
+    }
+
+    .radar.is-scanning::before {
+      opacity: 1;
+      animation: sweep 1.2s linear infinite;
+    }
+
+    .dot {
+      position: absolute;
+      width: clamp(8px, 2.5vw, 12px);
+      height: clamp(8px, 2.5vw, 12px);
+      border-radius: 50%;
+      background: var(--violet);
+      box-shadow: 0 0 16px var(--violet), 0 0 30px rgba(162, 108, 255, 0.5);
+      opacity: 0;
+      transform: scale(0.7);
+    }
+
+    .dot.one {
+      top: 33%;
+      left: 62%;
+    }
+
+    .dot.two {
+      top: 59%;
+      left: 38%;
+      width: clamp(6px, 2vw, 9px);
+      height: clamp(6px, 2vw, 9px);
+      background: var(--cyan);
+      box-shadow: 0 0 14px var(--cyan);
+    }
+
+    .radar.signal-found .dot {
+      opacity: 1;
+      transform: scale(1);
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+
+    .terminal {
+      width: 100%;
+      min-height: clamp(112px, 31vw, 132px);
+      margin-bottom: clamp(16px, 5vw, 22px);
+      padding: clamp(12px, 4vw, 16px);
+      border: 1px solid rgba(66, 248, 255, 0.26);
+      border-radius: 14px;
+      overflow: hidden;
+      color: var(--terminal);
+      background:
+        linear-gradient(rgba(255, 255, 255, 0.035) 50%, transparent 50%) 0 0 / 100% 8px,
+        var(--panel-strong);
+      box-shadow: 0 0 18px rgba(66, 248, 255, 0.1) inset;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(0.84rem, 3.7vw, 0.98rem);
+      line-height: 1.55;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .terminal::before {
+      content: "> ";
+      color: var(--violet);
+    }
+
+    .message {
+      position: relative;
+      min-height: clamp(120px, 34vw, 146px);
+      margin: 0 0 clamp(16px, 5vw, 22px);
+      padding: clamp(14px, 4.5vw, 18px);
+      border: 1px solid rgba(162, 108, 255, 0.28);
+      border-radius: 18px;
+      color: rgba(236, 251, 255, 0.94);
+      background: rgba(255, 255, 255, 0.045);
+      box-shadow: 0 0 20px rgba(162, 108, 255, 0.08) inset;
+      font-size: clamp(1rem, 4.4vw, 1.18rem);
+      line-height: 1.55;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 520ms ease, transform 520ms ease;
+      overflow-wrap: break-word;
+    }
+
+    .message-text {
+      position: relative;
+      z-index: 2;
+    }
+
+    .hearts {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      overflow: hidden;
+      border-radius: inherit;
+      opacity: 0;
+      transition: opacity 520ms ease;
+    }
+
+    .message.show .hearts {
+      opacity: 1;
+    }
+
+    .heart {
+      position: absolute;
+      bottom: 12px;
+      left: var(--x);
+      width: clamp(14px, 4.5vw, 20px);
+      height: clamp(14px, 4.5vw, 20px);
+      color: var(--heart-color);
+      opacity: 0;
+      transform: translateY(12px) scale(0.7) rotate(45deg);
+      animation: float-heart 3.2s ease-in-out infinite;
+      animation-delay: var(--delay);
+    }
+
+    .heart::before,
+    .heart::after {
+      position: absolute;
+      content: "";
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 14px currentColor;
+    }
+
+    .heart::before {
+      left: -50%;
+    }
+
+    .heart::after {
+      top: -50%;
+    }
+
+    .message.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .scan-button {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid rgba(66, 248, 255, 0.8);
+      border-radius: 999px;
+      color: #061114;
+      background:
+        linear-gradient(90deg, var(--cyan), #d7fff9 52%, var(--violet));
+      box-shadow:
+        0 0 18px rgba(66, 248, 255, 0.35),
+        0 0 28px rgba(162, 108, 255, 0.22);
+      font-weight: 800;
+      font-size: clamp(0.95rem, 4vw, 1.05rem);
+      letter-spacing: 0.12em;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: transform 140ms ease, filter 140ms ease, box-shadow 140ms ease;
+    }
+
+    .scan-button:active {
+      transform: scale(0.97);
+      filter: brightness(1.12);
+      box-shadow:
+        0 0 24px rgba(66, 248, 255, 0.52),
+        0 0 36px rgba(162, 108, 255, 0.32);
+    }
+
+    .scan-button:focus-visible {
+      outline: 3px solid rgba(236, 251, 255, 0.75);
+      outline-offset: 4px;
+    }
+
+    @keyframes sweep {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes pulse {
+      50% {
+        transform: scale(1.28);
+        opacity: 0.62;
+      }
+    }
+
+    @keyframes float-heart {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.65) rotate(45deg);
+      }
+
+      18% {
+        opacity: 0.72;
+      }
+
+      72% {
+        opacity: 0.58;
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(-76px) scale(1.08) rotate(45deg);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 379px) {
+      body {
+        padding: 12px;
+      }
+
+      .shell {
+        width: min(92vw, 420px);
+        padding: 14px;
+        border-radius: 20px;
+      }
+
+      .topline {
+        margin-bottom: 12px;
+        gap: 8px;
+      }
+
+      h1 {
+        margin-bottom: 14px;
+      }
+
+      .radar {
+        width: min(66vw, 230px);
+      }
+
+      .radar-wrap,
+      .terminal,
+      .message {
+        margin-bottom: 14px;
+      }
+
+      .terminal {
+        min-height: 106px;
+        padding: 12px;
+      }
+
+      .message {
+        min-height: 112px;
+        padding: 13px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell" aria-label="Máy phát tín hiệu bí mật">
+    <div class="topline">
+      <span>secret signal</span>
+      <span class="status">idle</span>
+    </div>
+
+    <section class="radar-wrap" aria-label="Radar tín hiệu">
+      <div class="radar" id="radar">
+        <span class="dot one"></span>
+        <span class="dot two"></span>
+      </div>
+    </section>
+
+    <div class="terminal" id="terminal" aria-live="polite"></div>
+
+    <p class="message" id="message">
+      <span class="hearts" aria-hidden="true">
+        <span class="heart" style="--x: 16%; --delay: 0s; --heart-color: rgba(66, 248, 255, 0.58);"></span>
+        <span class="heart" style="--x: 46%; --delay: 0.85s; --heart-color: rgba(255, 126, 214, 0.62);"></span>
+        <span class="heart" style="--x: 74%; --delay: 1.55s; --heart-color: rgba(162, 108, 255, 0.62);"></span>
+      </span>
+      <span class="message-text">
+        Chúc mọi ngày trôi qua đối với cháu đều là ngày vui vẻ.<br>
+        Nếu được lựa chọn, chú chọn thay cháu gánh hết mọi ưu phiền.
+      </span>
+    </p>
+
+    <button class="scan-button" id="scanButton" type="button">SCAN</button>
+  </main>
+
+  <script>
+    const terminalLines = [
+      "Scanning...",
+      "Signal found.",
+      "Xuất hiện một tín hiệu tại toạ độ khu Nam Tài.",
+      "Gói tín hiệu trả về thông tin:"
+    ];
+
+    const radar = document.getElementById("radar");
+    const terminal = document.getElementById("terminal");
+    const message = document.getElementById("message");
+    const button = document.getElementById("scanButton");
+    const statusText = document.querySelector(".status");
+
+    let isRunning = false;
+    let timers = [];
+
+    function wait(ms) {
+      return new Promise((resolve) => {
+        const timer = setTimeout(resolve, ms);
+        timers.push(timer);
+      });
+    }
+
+    function clearTimers() {
+      timers.forEach((timer) => clearTimeout(timer));
+      timers = [];
+    }
+
+    async function typeLine(text) {
+      for (const char of text) {
+        terminal.textContent += char;
+        await wait(34);
+      }
+      terminal.textContent += "\n";
+      await wait(420);
+    }
+
+    async function runScan() {
+      if (isRunning) {
+        return;
+      }
+
+      isRunning = true;
+      clearTimers();
+      terminal.textContent = "";
+      message.classList.remove("show");
+      radar.classList.remove("signal-found");
+      radar.classList.add("is-scanning");
+      statusText.textContent = "scanning";
+      button.textContent = "SCANNING";
+      button.disabled = true;
+
+      for (const line of terminalLines) {
+        await typeLine(line);
+        if (line === "Signal found.") {
+          radar.classList.add("signal-found");
+          statusText.textContent = "signal found";
+        }
+      }
+
+      await wait(250);
+      radar.classList.remove("is-scanning");
+      message.classList.add("show");
+      statusText.textContent = "soft signal";
+      button.textContent = "REPLAY";
+      button.disabled = false;
+      isRunning = false;
+    }
+
+    button.addEventListener("click", runScan);
+  </script>
+</body>
+</html>
